@@ -8,13 +8,14 @@ kind: BuildConfig
 metadata:
   name: backend-s2i
 spec:
+  resources: {requests: { cpu: 500m, memory: 1Gi }, limits: {cpu: "2", memory: 3Gi}}
   source:
     git: { uri: "https://github.com/malek9y/package-tracker" }
     contextDir: backend
   strategy:
     type: Source
     sourceStrategy:
-      from: { kind: ImageStreamTag, namespace: openshift, name: "golang:latest" }
+      from: { kind: DockerImage, name: "registry.access.redhat.com/ubi9/go-toolset:1.27" }
       env:
         - { name: GOTOOLCHAIN, value: auto }
   output:

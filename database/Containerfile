@@ -1,0 +1,4 @@
+FROM mongo:7.0
+COPY init-app-user.sh /docker-entrypoint-initdb.d/init-app-user.sh
+# Remove Windows line endings (\r) so the script runs correctly on Linux
+RUN sed -i 's/\r$//' /docker-entrypoint-initdb.d/init-app-user.sh

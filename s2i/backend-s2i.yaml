@@ -1,0 +1,64 @@
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: backend-s2i
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: backend-s2i
+spec:
+  source:
+    git: { uri: "https://github.com/malek9y/package-tracker" }
+    contextDir: backend
+  strategy:
+    type: Source
+    sourceStrategy:
+      from: { kind: ImageStreamTag, namespace: openshift, name: "golang:latest" }
+      env:
+        - { name: GOTOOLCHAIN, value: auto }
+  output:
+    to: { kind: ImageStreamTag, name: "backend-s2i:latest" }
+  triggers:
+    - type: ConfigChange
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend-s2i
+  annotations:
+    image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"backend-s2i:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"backend-s2i\")].image"}]'
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: backend-s2i }
+  template:
+    metadata:
+      labels: { app: backend-s2i }
+    spec:
+      containers:
+        - name: backend-s2i
+          image: backend-s2i:latest
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            tcpSocket: { port: 8080 }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          env:
+            - name: MONGO_URI
+              valueFrom: { secretKeyRef: { name: tracker-secrets, key: MONGO_URI } }
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: tracker-secrets, key: JWT_SECRET } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-s2i
+spec:
+  selector: { app: backend-s2i }
+  ports:
+    - name: tcp
+      port: 8080
+      targetPort: 8080

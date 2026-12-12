@@ -1,0 +1,68 @@
+name: package-tracker
+
+services:
+  database:
+    build: ./database
+    image: docker.io/andrew5084/tracker-database:1.0
+    container_name: database
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME_FILE: /run/secrets/mongo_root_user
+      MONGO_INITDB_ROOT_PASSWORD_FILE: /run/secrets/mongo_root_password
+    secrets:
+      - mongo_root_user
+      - mongo_root_password
+      - mongo_app_password
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - app_net
+
+  backend:
+    build: ./backend
+    image: docker.io/andrew5084/tracker-backend:1.0
+    container_name: backend
+    restart: on-failure
+    environment:
+      MONGO_URI_FILE: /run/secrets/mongo_uri
+      JWT_SECRET_FILE: /run/secrets/jwt_secret
+      CORS_ORIGIN: http://localhost:3000
+    secrets:
+      - mongo_uri
+      - jwt_secret
+    ports:
+      - "8080:8080"
+    networks:
+      - app_net
+    depends_on:
+      - database
+
+  frontend:
+    build: ./frontend
+    image: docker.io/andrew5084/tracker-frontend:1.0
+    container_name: frontend
+    restart: unless-stopped
+    ports:
+      - "3000:8080"
+    networks:
+      - app_net
+    depends_on:
+      - backend
+
+networks:
+  app_net:
+
+volumes:
+  mongo_data:
+
+secrets:
+  mongo_root_user:
+    external: true
+  mongo_root_password:
+    external: true
+  mongo_app_password:
+    external: true
+  mongo_uri:
+    external: true
+  jwt_secret:
+    external: true

@@ -1,0 +1,15 @@
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: tracker-run-
+spec:
+  pipelineRef: { name: tracker-pipeline }
+  params:
+    - { name: git-url, value: "https://github.com/malek9y/package-tracker" }
+  workspaces:
+    - name: shared
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests: { storage: 1Gi }

@@ -1,0 +1,63 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: tracker-pipeline
+spec:
+  params:
+    - { name: git-url, type: string }
+  workspaces:
+    - name: shared
+  tasks:
+    - name: clone
+      taskRef:
+        resolver: cluster
+        params:
+          - { name: kind, value: task }
+          - { name: name, value: git-clone }
+          - { name: namespace, value: openshift-pipelines }
+      workspaces:
+        - { name: output, workspace: shared }
+      params:
+        - { name: URL, value: $(params.git-url) }
+    - name: build-backend
+      runAfter: [clone]
+      taskRef:
+        resolver: cluster
+        params:
+          - { name: kind, value: task }
+          - { name: name, value: buildah }
+          - { name: namespace, value: openshift-pipelines }
+      workspaces:
+        - { name: source, workspace: shared }
+      params:
+        - { name: IMAGE, value: "image-registry.openshift-image-registry.svc:5000/$(context.pipelineRun.namespace)/backend:latest" }
+        - { name: CONTEXT, value: backend }
+        - { name: DOCKERFILE, value: ./Containerfile }
+    - name: build-frontend
+      runAfter: [build-backend]
+      taskRef:
+        resolver: cluster
+        params:
+          - { name: kind, value: task }
+          - { name: name, value: buildah }
+          - { name: namespace, value: openshift-pipelines }
+      workspaces:
+        - { name: source, workspace: shared }
+      params:
+        - { name: IMAGE, value: "image-registry.openshift-image-registry.svc:5000/$(context.pipelineRun.namespace)/frontend:latest" }
+        - { name: CONTEXT, value: frontend }
+        - { name: DOCKERFILE, value: ./Containerfile }
+    - name: deploy
+      runAfter: [build-frontend]
+      taskSpec:
+        steps:
+          - name: rollout
+            image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+            script: |
+              #!/bin/sh
+              set -e
+              for app in backend frontend; do
+                DIGEST=$(oc get istag $app:latest -o jsonpath='{.image.dockerImageReference}')
+                oc set image deployment/$app $app=$DIGEST
+                oc rollout status deployment/$app
+              done

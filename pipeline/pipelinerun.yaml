@@ -1,15 +1,21 @@
-apiVersion: tekton.dev/v1
-kind: PipelineRun
-metadata:
-  generateName: tracker-run-
-spec:
-  pipelineRef: { name: tracker-pipeline }
-  params:
-    - { name: git-url, value: "https://github.com/malek9y/package-tracker" }
-  workspaces:
-    - name: shared
-      volumeClaimTemplate:
-        spec:
-          accessModes: [ReadWriteOnce]
-          resources:
-            requests: { storage: 1Gi }
+{
+"apiVersion": "tekton.dev/v1",
+"kind": "PipelineRun",
+"metadata": { "generateName": "tracker-run-" },
+"spec": {
+"pipelineRef": { "name": "tracker-pipeline" },
+"params": [ { "name": "git-url", "value": "https://github.com/malek9y/package-tracker"
+} ],
+"workspaces": [ { "name": "shared", "volumeClaimTemplate": { "spec": {
+"accessModes": [ "ReadWriteOnce" ], "resources": { "requests": { "storage": "1Gi"
+} } } } } ],
+"taskRunSpecs": [
+{ "pipelineTaskName": "build-backend", "computeResources": {
+"requests": { "cpu": "500m", "memory": "1Gi" }, "limits": { "cpu": "2", "memory":
+"3Gi" } } },
+{ "pipelineTaskName": "build-frontend", "computeResources": {
+"requests": { "cpu": "500m", "memory": "1Gi" }, "limits": { "cpu": "2", "memory":
+"3Gi" } } }
+]
+}
+}
